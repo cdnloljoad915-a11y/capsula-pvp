@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Capsula</title>
+
+<style>
+html,body{
+margin:0;
+overflow:hidden;
+width:100%;
+height:100%;
+background:black;
+touch-action:none;
+position:fixed;
+font-family:sans-serif;
+}
+
+canvas{
+display:block;
+}
+
+/* INTERFAZ DEL JUEGO */
+#crosshair{
+position:absolute;
+left:50%;
+top:50%;
+width:8px;
+height:8px;
+margin-left:-4px;
+margin-top:-4px;
+border-radius:50%;
+background:white;
+z-index: 10;
+}
+
+/* OVERLAY DE FRANCOTIRADOR (SCOPE) */
+#scopeOverlay {
+position: absolute;
+top: 0; left: 0; width: 100%; height: 100%;
+background: radial-gradient(circle at center, transparent 20%, black 50%);
+display: none;
+z-index: 5;
+pointer-events: none;
+}
+#scopeOverlay::before, #scopeOverlay::after {
+content: ''; position: absolute; background: rgba(0,0,0,0.8);
+}
+#scopeOverlay::before { top: 50%; left: 0; width: 100%; height: 2px; margin-top: -1px; }
+#scopeOverlay::after { left: 50%; top: 0; height: 100%; width: 2px; margin-left: -1px; }
+
+#ammo, #hp, #coinsDisplay{
+position:absolute;
+color:white;
+font-size:24px;
+font-weight:bold;
+z-index: 10;
+text-shadow: 2px 2px 0 #000;
+}
+
+#ammo { top:20px; right:20px; }
+#hp { top:20px; left:20px; }
+#coinsDisplay { top: 60px; left: 20px; color: #ffd700; }
+
+/* HABILIDAD (VELOCIDAD) */
+#abilityContainer {
+position: absolute;
+top: 20px;
+left: 50%;
+transform: translateX(-50%);
+width: 200px;
+height: 20px;
+background: rgba(0,0,0,0.5);
+border: 2px solid #fff;
+border-radius: 10px;
+z-index: 10;
+overflow: hidden;
+}
+
+#abilityBar {
+width: 0%;
+height: 100%;
+background: linear-gradient(90deg, #ff8c00, #ffd700);
+transition: width 0.2s;
+}
+
+#speedBtn {
+position: absolute;
+top: 50px;
+left: 50%;
+transform: translateX(-50%);
+padding: 10px 20px;
+font-size: 18px;
+font-weight: bold;
+background: #ffd700;
+color: #000;
+border: none;
+border-radius: 20px;
+cursor: pointer;
+display: none;
+z-index: 10;
+box-shadow: 0 0 10px #ffd700;
+}
+
+/* BOTÓN CAMBIAR ARMA */
+#weaponSwitchBtn {
+position: absolute;
+top: 90px;
+left: 50%;
+transform: translateX(-50%);
+padding: 8px 16px;
+font-size: 16px;
+font-weight: bold;
+background: #ff4444;
+color: white;
+border: none;
+border-radius: 20px;
+cursor: pointer;
+z-index: 10;
+box-shadow: 0 0 10px #ff0000;
+}
+#weaponSwitchBtn:hover { background: #cc0000; }
+
+/* CONTROLES MÓVILES */
+#joyBase{
+position:absolute;
+left:35px;
+bottom:35px;
+width:140px;
+height:140px;
+border-radius:50%;
+background:rgba(255,255,255,0.08);
+z-index: 10;
+}
+
+#joyStick{
+position:absolute;
+width:60px;
+height:60px;
+left:40px;
+top:40px;
+border-radius:50%;
+background:rgba(255,255,255,0.75);
+}
+
+#shootBtn, #jumpBtn, #crouchBtn, #aimBtn{
+position:absolute;
+border:none;
+border-radius:50%;
+background:rgba(255,255,255,0.12);
+color:white;
+font-weight: bold;
+z-index: 10;
+}
+
+#shootBtn { right:25px; bottom:30px; width:95px; height:95px; }
+#jumpBtn { right:130px; bottom:45px; width:80px; height:80px; }
+#crouchBtn { right:35px; bottom:140px; width:75px; height:75px; }
+#aimBtn { right:130px; bottom:140px; width:75px; height:75px; display: none; background: rgba(255,0,0,0.3); }
+
+/* CHAT */
+#chatContainer {
+position: absolute;
+left: 20px;
+bottom: 200px;
+width: 250px;
+z-index: 10;
+pointer-events: none;
+}
+
+#chatMessages {
+height: 150px;
+overflow-y: auto;
+color: white;
+font-size: 14px;
+text-shadow: 1px 1px 0 #000;
+margin-bottom: 5px;
+pointer-events: auto;
+background: rgba(0,0,0,0.3);
+padding: 5px;
+border-radius: 5px;
+}
+
+#chatInput {
+width: 100%;
+padding: 5px;
+box-sizing: border-box;
+pointer-events: auto;
+background: rgba(255,255,255,0.8);
+border: none;
+border-radius: 3px;
+}
+
+/* PANTALLA DE INICIO (LOGIN Y TIENDA) */
+#loginScreen {
+position: absolute;
+top: 0; left: 0; width: 100%; height: 100%;
+background: #111;
+z-index: 100;
+display: flex;
+flex-direction: column;
+justify-content: center;
+align-items: center;
+}
+
+#loginScreen h1 {
+font-size: 50px;
+margin-bottom: 10px;
+color: white;
+font-family: monospace;
+letter-spacing: 5px;
+}
+
+#nameInput {
+padding: 12px;
+font-size: 18px;
+border-radius: 5px;
+border: none;
+text-align: center;
+margin-bottom: 20px;
+outline: none;
+width: 250px;
+background: #222;
+color: white;
+}
+
+#joinBtn {
+padding: 12px 0;
+width: 250px;
+font-size: 18px;
+background: #44ff44;
+color: black;
+font-weight: bold;
+border: none;
+border-radius: 5px;
+cursor: pointer;
+margin-bottom: 30px;
+}
+
+/* TIENDA */
+#shopContainer {
+background: rgba(255,255,255,0.1);
+padding: 20px;
+border-radius: 10px;
+text-align: center;
+color: white;
+}
+#shopContainer h3 { margin-top: 0; color: #ffd700; font-size: 24px; }
+.shopBtn {
+display: block;
+width: 250px;
+padding: 10px;
+margin: 10px auto;
+font-size: 16px;
+font-weight: bold;
+background: #333;
+color: white;
+border: 2px solid #555;
+border-radius: 5px;
+cursor: pointer;
+}
+.shopBtn:disabled {
+background: #111;
+color: #555;
+border-color: #333;
+cursor: not-allowed;
+}
+.shopBtn.bought {
+background: #225522;
+border-color: #44ff44;
+color: #44ff44;
+}
+
+</style>
+
+<script type="importmap">
+{
+"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+"firebase/app":"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js",
+"firebase/database":"https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js"
+}
+}
+</script>
+</head>
+
+<body>
+
+<div id="loginScreen">
+  <h1>CAPSULA</h1>
+  <input type="text" id="nameInput" placeholder="Tu nombre..." maxlength="12">
+  <button id="joinBtn">JUGAR</button>
+
+  <div id="shopContainer">
+      <h3>TIENDA</h3>
+      <p style="font-size: 20px;">Tus Monedas: <b id="shopCoinsUI" style="color: #ffd700;">0</b></p>
+      <button id="buyFusilBtn" class="shopBtn">FUSIL (3000)</button>
+      <button id="buySniperBtn" class="shopBtn">SNIPER (3000)</button>
+  </div>
+</div>
+
+<div id="scopeOverlay"></div>
+<div id="crosshair"></div>
+<div id="ammo">10 / 10</div>
+<div id="hp">HP: 100</div>
+<div id="coinsDisplay">Monedas: 0</div>
+
+<div id="abilityContainer"><div id="abilityBar"></div></div>
+<button id="speedBtn">VELOCIDAD</button>
+<button id="weaponSwitchBtn">ARMA: REVOLVER</button>
+
+<div id="chatContainer">
+  <div id="chatMessages"></div>
+  <input type="text" id="chatInput" placeholder="Mensaje... (Enter para enviar)" maxlength="40">
+</div>
+
+<div id="joyBase"><div id="joyStick"></div></div>
+<button id="shootBtn">SHOOT</button>
+<button id="jumpBtn">JUMP</button>
+<button id="crouchBtn">CROUCH</button>
+<button id="aimBtn">AIM</button>
+
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { initializeApp } from "firebase/app";
+import { getDatabase, ref, set, onValue, remove, update, onDisconnect, push, query, limitToLast, onChildAdded, onChildRemoved, orderByChild, startAt } from "firebase/database";
+
+window.addEventListener('DOMContentLoaded', () => {
+
+    /* FIREBASE */
+    const firebaseConfig = {
+    apiKey: "AIzaSyA3YE6ZP4PnyORyg7ywb_fAcujRbCXlpFg",
+    authDomain: "dashboard-monedas.firebaseapp.com",
+    databaseURL: "https://dashboard-monedas-default-rtdb.firebaseio.com",
+    projectId: "dashboard-monedas",
+    storageBucket: "dashboard-monedas.firebasestorage.app",
+    messagingSenderId: "111405181562",
+    appId: "1:111405181562:web:fb7affaae1a3a1936169c3",
+    measurementId: "G-NSTYKQZ552"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    /* ADMIN Y ECONOMÍA */
+    const ADMIN_NAME = "C̸̔͆D̵̓͊Ń̵";
+
+    let myId = localStorage.getItem("fps_myId");
+    if(!myId){
+      myId = Math.random().toString(36).slice(2);
+      localStorage.setItem("fps_myId", myId);
+    }
+
+    let myName = localStorage.getItem("fps_myName") || "";
+    let myColor = parseInt(localStorage.getItem("fps_myColor"));
+    if(isNaN(myColor)){
+      myColor = Math.floor(Math.random() * 0xffffff);
+      localStorage.setItem("fps_myColor", myColor.toString());
+    }
+
+    let myStreak = parseInt(localStorage.getItem("fps_myStreak")) || 0;
+    let myCoins = parseInt(localStorage.getItem("fps_myCoins")) || 0;
+
+    // Solo se permiten revólver, fusil y sniper
+    let unlockedWeapons = JSON.parse(localStorage.getItem("fps_unlockedWeapons")) || ["revolver"];
+    unlockedWeapons = unlockedWeapons.filter(w => ["revolver", "fusil", "sniper"].includes(w));
+    if(!unlockedWeapons.includes("revolver")) unlockedWeapons.unshift("revolver");
+
+    let currentWeaponIndex = 0;
+    let currentWeapon = unlockedWeapons[currentWeaponIndex];
+    let isAiming = false;
+
+    let gameStarted = false;
+    const sessionStartTime = Date.now();
+
+    onDisconnect(ref(db, "fpsPlayers/" + myId)).remove();
+
+    /* VARIABLES PARA EFECTOS DE PANTALLA */
+    let screenShakeTime = 0;
+    let screenShakeIntensity = 0;
+
+    /* ACTUALIZAR UI TIENDA */
+    const shopCoinsUI = document.getElementById("shopCoinsUI");
+    const buyFusilBtn = document.getElementById("buyFusilBtn");
+    const buySniperBtn = document.getElementById("buySniperBtn");
+    const nameInput = document.getElementById("nameInput");
+
+    function updateShopUI() {
+        myName = nameInput.value.trim();
+        if (myName === ADMIN_NAME) {
+            if (!unlockedWeapons.includes("revolver")) unlockedWeapons.push("revolver");
+            if (!unlockedWeapons.includes("fusil")) unlockedWeapons.push("fusil");
+            if (!unlockedWeapons.includes("sniper")) unlockedWeapons.push("sniper");
+            localStorage.setItem("fps_unlockedWeapons", JSON.stringify(unlockedWeapons));
+        }
+
+        shopCoinsUI.innerText = myCoins;
+
+        if (unlockedWeapons.includes("fusil")) {
+            buyFusilBtn.innerText = "FUSIL (COMPRADO)";
+            buyFusilBtn.className = "shopBtn bought";
+            buyFusilBtn.disabled = true;
+        } else {
+            buyFusilBtn.className = "shopBtn";
+            buyFusilBtn.innerText = "FUSIL (3000)";
+            buyFusilBtn.disabled = myCoins < 3000;
+        }
+
+        if (unlockedWeapons.includes("sniper")) {
+            buySniperBtn.innerText = "SNIPER (COMPRADO)";
+            buySniperBtn.className = "shopBtn bought";
+            buySniperBtn.disabled = true;
+        } else {
+            buySniperBtn.className = "shopBtn";
+            buySniperBtn.innerText = "SNIPER (3000)";
+            buySniperBtn.disabled = myCoins < 3000;
+        }
+    }
+
+    nameInput.addEventListener("input", updateShopUI);
+    if(myName !== "") nameInput.value = myName;
+
+    buyFusilBtn.onclick = () => {
+        if(myCoins >= 3000 && !unlockedWeapons.includes("fusil")) {
+            myCoins -= 3000;
+            unlockedWeapons.push("fusil");
+            localStorage.setItem("fps_myCoins", myCoins);
+            localStorage.setItem("fps_unlockedWeapons", JSON.stringify(unlockedWeapons));
+            updateShopUI();
+        }
+    };
+
+    buySniperBtn.onclick = () => {
+        if(myCoins >= 3000 && !unlockedWeapons.includes("sniper")) {
+            myCoins -= 3000;
+            unlockedWeapons.push("sniper");
+            localStorage.setItem("fps_myCoins", myCoins);
+            localStorage.setItem("fps_unlockedWeapons", JSON.stringify(unlockedWeapons));
+            updateShopUI();
+        }
+    };
+
+    updateShopUI(); 
+
+    /* SCENE */
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias:true });
+    renderer.setSize(innerWidth,innerHeight);
+    renderer.setPixelRatio(1);
+    document.body.appendChild(renderer.domElement);
+
+    /* LIGHT */
+    scene.add(new THREE.AmbientLight(0xffffff,0.7));
+    const sun = new THREE.DirectionalLight(0xffffff,1);
+    sun.position.set(5,10,5);
+    scene.add(sun);
+
+    /* GROUND */
+    const tex = new THREE.TextureLoader().load("https://i.postimg.cc/zfqdQqXp/36586259-textura-campo-de-cesped.jpg");
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(40,40);
+    const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(400,400),
+    new THREE.MeshLambertMaterial({ map:tex })
+    );
+    ground.rotation.x = -Math.PI/2;
+    scene.add(ground);
+
+    /* VISUAL EFFECTS (SANGRE) */
+    const bloodParticles = [];
+    const bloodPuddles = [];
+
+    function createBloodParticle(x, y, z) {
+      if (x === undefined || y === undefined || z === undefined) return;
+      const geo = new THREE.SphereGeometry(0.08, 6, 6);
+      const mat = new THREE.MeshBasicMaterial({color: 0x880000});
+      const p = new THREE.Mesh(geo, mat);
+      p.position.set(x, y, z);
+      p.velocity = new THREE.Vector3(
+        (Math.random()-0.5)*0.3, Math.random()*0.4 + 0.2, (Math.random()-0.5)*0.3
+      );
+      p.life = 80 + Math.random()*40;
+      scene.add(p);
+      bloodParticles.push(p);
+    }
+
+    function createBloodPuddle(x, z) {
+      if (x === undefined || z === undefined) return;
+      const geo = new THREE.CircleGeometry(1.2, 16);
+      const mat = new THREE.MeshBasicMaterial({color: 0x440000, transparent:true, opacity:0.7});
+      const puddle = new THREE.Mesh(geo, mat);
+      puddle.rotation.x = -Math.PI/2;
+      puddle.position.set(x, 0.05, z);
+      scene.add(puddle);
+      bloodPuddles.push({mesh: puddle, life: 300});
+    }
+
+    /* PLAYER */
+    const player = { x:0, y:1.7, z:0, rotY:0, rotX:0, velY:0, onGround:true, hp:100 };
+    let isDead = false;
+    let isCrouching = false;
+
+    let bobTime = 0;
+    const gunRestPos = new THREE.Vector3(0.35, -0.55, -1.2);
+    const gunRestRot = new THREE.Vector3(0, 0, 0); 
+    const gunRecoilOffset = new THREE.Vector3(0, 0, 0);
+    const gunRecoilRot = new THREE.Vector3(0, 0, 0);
+
+    /* GUNS */
+    let revolverGun, fusilGun, sniperGun;
+    const loader = new GLTFLoader();
+
+    // Revólver
+    loader.load("https://cdnloljoad915-a11y.github.io/Pistola/chicken_gun_big_iron.glb", (gltf)=>{
+      revolverGun = gltf.scene;
+      revolverGun.scale.set(160,160,160); 
+      revolverGun.rotation.set(0, -Math.PI / 2, 0); 
+      revolverGun.position.set(0.4, -0.4, -1.0);
+      camera.add(revolverGun);
+      scene.add(camera);
+    });
+
+    // Fusil - Regresado a tamaño normal, con un mili-centímetro extra de alto (escala Y = 111)
+    loader.load("https://cdnloljoad915-a11y.github.io/Arbol/gun.glb", (gltf)=>{
+      fusilGun = gltf.scene;
+      fusilGun.scale.set(110, 111, 110); 
+      fusilGun.rotation.set(0, Math.PI, 0);
+      fusilGun.position.set(0.35, -0.55, -1.2);
+      fusilGun.visible = false;
+      camera.add(fusilGun);
+    });
+
+    // Sniper
+    loader.load("https://cdnloljoad915-a11y.github.io/Sniper/chicken_gun_default_sniper.glb", (gltf)=>{
+      sniperGun = gltf.scene;
+      sniperGun.scale.set(300,300,300); 
+      sniperGun.rotation.set(0, Math.PI, 0);
+      sniperGun.position.set(0.4, -0.6, -1.0);
+      sniperGun.visible = false;
+      camera.add(sniperGun);
+    });
+
+    /* PLAYERS & TAGS */
+    const players = {};
+    const notifiedPlayers = new Set(); // Sistema estricto para mensajes únicos
+
+    function createCapsule(colorHex){
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.45, 1.2, 4, 8),
+        new THREE.MeshLambertMaterial({ color: colorHex })
+      );
+      body.name = "capsuleBody";
+      g.add(body);
+      return g;
+    }
+
+    function addWeaponsToPlayerModel(model){
+      loader.load("https://cdnloljoad915-a11y.github.io/Pistola/chicken_gun_big_iron.glb", (gltf)=>{
+        const w = gltf.scene; w.scale.set(60,60,60); 
+        w.rotation.y = -Math.PI / 2; 
+        w.position.set(0.5, 0.9, -0.2); w.name = "revolver"; model.add(w);
+      });
+      loader.load("https://cdnloljoad915-a11y.github.io/Arbol/gun.glb", (gltf)=>{
+        const w = gltf.scene; 
+        w.scale.set(30, 31, 30); // Tamaño proporcionado para el modelo 3D del enemigo
+        w.rotation.y = Math.PI; 
+        w.position.set(0.5, 0.9, 0); w.name = "fusil"; w.visible = false; model.add(w);
+      });
+      loader.load("https://cdnloljoad915-a11y.github.io/Sniper/chicken_gun_default_sniper.glb", (gltf)=>{
+        const w = gltf.scene; w.scale.set(120,120,120); 
+        w.rotation.y = Math.PI; 
+        w.position.set(0.5, 0.9, -0.5); w.name = "sniper"; w.visible = false; model.add(w);
+      });
+    }
+
+    function updatePlayerLabel(playerObj, nameText, streakNum) {
+      if(!playerObj || !playerObj.mesh) return; 
+      if(playerObj.labelSprite && playerObj.mesh) playerObj.mesh.remove(playerObj.labelSprite);
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.font = "bold 28px sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "black";
+      ctx.strokeText(nameText, 128, 50);
+      ctx.fillStyle = "white";
+      ctx.fillText(nameText, 128, 50);
+      if(streakNum > 0) {
+        ctx.font = "bold 24px sans-serif";
+        ctx.strokeText("Racha: " + streakNum, 128, 85);
+        ctx.fillStyle = "#ffd700";
+        ctx.fillText("Racha: " + streakNum, 128, 85);
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      const spriteMat = new THREE.SpriteMaterial({ map: texture });
+      const sprite = new THREE.Sprite(spriteMat);
+      sprite.position.y = 1.9;
+      sprite.scale.set(3, 1.5, 1);
+      playerObj.labelSprite = sprite;
+      playerObj.mesh.add(sprite);
+    }
+
+    function showSystemMessage(msg) {
+      const chatMsgs = document.getElementById("chatMessages");
+      chatMsgs.innerHTML += `<div style="color:#ffaa00; font-style:italic;">${msg}</div>`;
+      chatMsgs.scrollTop = chatMsgs.scrollHeight;
+    }
+
+    function showKillMessage(killer, victim) {
+      const chatMsgs = document.getElementById("chatMessages");
+      chatMsgs.innerHTML += `<div style="color:#ff0000; font-weight:bold;">${killer} mató a ${victim}</div>`;
+      chatMsgs.scrollTop = chatMsgs.scrollHeight;
+    }
+
+    /* PLAYERS NETWORK */
+    onValue(ref(db,"fpsPlayers"), (snapshot)=>{
+      const data = snapshot.val() || {};
+      const now = Date.now();
+
+      for(const id in data){
+        if(id === myId) continue;
+        const p = data[id];
+        const isGhost = !p.lastSeen || (now - p.lastSeen > 60000);
+        
+        if(isGhost) continue; 
+
+        if(!players[id]){
+          // Lógica estricta: Mostrar mensaje SOLO si no estaba registrado
+          if (!notifiedPlayers.has(id)) {
+              notifiedPlayers.add(id);
+              showSystemMessage(`${p.name || "Alguien"} se unió al juego`);
+          }
+
+          const isAdmin = p.name === ADMIN_NAME;
+          const model = createCapsule(isAdmin ? 0x111111 : (p.color || 0xffffff));
+          
+          if(isAdmin){
+            const faceTex = new THREE.TextureLoader().load("https://i.postimg.cc/8zYdcKZX/684d017fd0d60d5a1014587bcced585a.png");
+            const faceMat = new THREE.MeshBasicMaterial({map: faceTex});
+            const face = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), faceMat);
+            face.position.set(0, 1.4, 0.3);
+            face.rotation.y = Math.PI;
+            model.add(face);
+          }
+          
+          addWeaponsToPlayerModel(model);
+          scene.add(model);
+          players[id] = { mesh:model, hp:p.hp || 100, name: p.name, streak: p.streak, isDead: p.isDead };
+          updatePlayerLabel(players[id], p.name || "Unknown", p.streak || 0);
+        } else {
+          
+          if (p.isDead) {
+              players[id].mesh.visible = false;
+              if (players[id].labelSprite) players[id].labelSprite.visible = false;
+          } else {
+              players[id].mesh.visible = true;
+              if (players[id].labelSprite) players[id].labelSprite.visible = true;
+              
+              const body = players[id].mesh.getObjectByName("capsuleBody");
+              if(body) body.scale.y = p.crouch ? 0.6 : 1;
+              
+              if (p.x !== undefined && p.y !== undefined && p.z !== undefined) {
+                  players[id].mesh.position.set(p.x, p.crouch ? p.y - 0.5 : p.y - 0.8, p.z);
+              }
+              if (p.rotY !== undefined) players[id].mesh.rotation.y = p.rotY;
+              
+              const pWeapon = p.weapon || "revolver";
+              const wRevolver = players[id].mesh.getObjectByName("revolver");
+              const wFusil = players[id].mesh.getObjectByName("fusil");
+              const wSniper = players[id].mesh.getObjectByName("sniper");
+              
+              if(wRevolver) wRevolver.visible = (pWeapon === "revolver");
+              if(wFusil) wFusil.visible = (pWeapon === "fusil");
+              if(wSniper) wSniper.visible = (pWeapon === "sniper");
+          }
+          
+          players[id].hp = p.hp || 100;
+          players[id].isDead = p.isDead;
+
+          if(players[id].name !== p.name || players[id].streak !== p.streak){
+            players[id].name = p.name;
+            players[id].streak = p.streak;
+            updatePlayerLabel(players[id], p.name || "Unknown", p.streak || 0);
+          }
+        }
+      }
+
+      // Verificación de desconexiones
+      for(const id of notifiedPlayers) {
+          if(!data[id] || (now - data[id].lastSeen > 60000)) {
+              if (players[id]) {
+                 showSystemMessage(`${players[id].name || "Alguien"} se salió del juego`);
+                 if(players[id].mesh) scene.remove(players[id].mesh);
+                 delete players[id];
+              }
+              notifiedPlayers.delete(id);
+          }
+      }
+    });
+
+    /* BALAS Y PROYECTILES NETWORK */
+    const sharedBulletGeo = new THREE.SphereGeometry(0.05);
+    const sharedBulletMat = new THREE.MeshBasicMaterial({color:0xffff00});
+    const activeBullets = {};
+
+    onChildAdded(ref(db, "fpsBullets"), (snapshot) => {
+      const b = snapshot.val();
+      const id = snapshot.key;
+      if(!b || typeof b !== "object") return;
+      if(b.x === undefined || b.y === undefined || b.z === undefined) return; 
+
+      if(!activeBullets[id]){
+        const mesh = new THREE.Mesh(sharedBulletGeo, sharedBulletMat);
+        mesh.position.set(b.x, b.y, b.z);
+        scene.add(mesh);
+        activeBullets[id] = {
+          mesh: mesh, vx: b.vx || 0, vy: b.vy || 0, vz: b.vz || 0,
+          owner: b.owner, startX: b.x, startY: b.y, startZ: b.z, type: b.type
+        };
+      }
+    });
+
+    onChildRemoved(ref(db, "fpsBullets"), (snapshot) => {
+      const id = snapshot.key;
+      if(activeBullets[id]){
+        const b = activeBullets[id];
+        if(b && b.mesh) scene.remove(b.mesh);
+        delete activeBullets[id];
+      }
+    });
+
+    /* CHAT NETWORK */
+    const chatInput = document.getElementById("chatInput");
+    chatInput.addEventListener("keypress", (e) => {
+      if(!gameStarted) return;
+      if(e.key === "Enter" && chatInput.value.trim() !== "") {
+        push(ref(db, "fpsChat"), { name: myName, msg: chatInput.value.trim(), time: Date.now() });
+        chatInput.value = "";
+      }
+    });
+    chatInput.addEventListener('keydown', e => e.stopPropagation());
+
+    const chatQuery = query(ref(db, "fpsChat"), orderByChild("time"), startAt(sessionStartTime));
+    onChildAdded(chatQuery, (snapshot) => {
+      const data = snapshot.val();
+      const chatMsgs = document.getElementById("chatMessages");
+      chatMsgs.innerHTML += `<div><strong style="color:#aaa">${data.name}:</strong> ${data.msg}</div>`;
+      chatMsgs.scrollTop = chatMsgs.scrollHeight;
+    });
+
+    /* HABILIDAD (VELOCIDAD) */
+    let abilityProgress = 0;
+    let speedMultiplier = 1;
+
+    function addAbility(amount) {
+      if (abilityProgress >= 100) return;
+      abilityProgress += amount;
+      if (abilityProgress > 100) abilityProgress = 100;
+      document.getElementById("abilityBar").style.width = abilityProgress + "%";
+      if (abilityProgress === 100) document.getElementById("speedBtn").style.display = "block";
+    }
+
+    document.getElementById("speedBtn").addEventListener("pointerdown", () => {
+      speedMultiplier = 2.5; 
+      document.getElementById("speedBtn").style.display = "none";
+      abilityProgress = 0;
+      document.getElementById("abilityBar").style.width = "0%";
+      setTimeout(() => { speedMultiplier = 1; }, 8000);
+    });
+
+    /* CAMBIO DE ARMAS Y MIRA */
+    const weaponSwitchBtn = document.getElementById("weaponSwitchBtn");
+    const aimBtn = document.getElementById("aimBtn");
+
+    function updateWeaponDisplay() {
+        weaponSwitchBtn.textContent = "ARMA: " + currentWeapon.toUpperCase();
+        if(revolverGun) revolverGun.visible = currentWeapon === "revolver";
+        if(fusilGun) fusilGun.visible = currentWeapon === "fusil";
+        if(sniperGun) sniperGun.visible = currentWeapon === "sniper" && !isAiming;
+        
+        aimBtn.style.display = currentWeapon === "sniper" ? "block" : "none";
+        
+        if(isAiming && currentWeapon !== "sniper") {
+            toggleAim();
+        }
+    }
+
+    weaponSwitchBtn.addEventListener("click", () => {
+        if(!gameStarted || isDead || reloading) return;
+        currentWeaponIndex = (currentWeaponIndex + 1) % unlockedWeapons.length;
+        currentWeapon = unlockedWeapons[currentWeaponIndex];
+        updateWeaponDisplay();
+        ammo = currentWeapon === "fusil" ? 60 : 10;
+        document.getElementById("ammo").innerHTML = ammo + " / " + (currentWeapon === "fusil" ? 60 : 10);
+    });
+
+    function toggleAim() {
+        isAiming = !isAiming;
+        if (isAiming) {
+            camera.fov = 20;
+            document.getElementById("scopeOverlay").style.display = "block";
+            document.getElementById("crosshair").style.display = "none";
+            if(sniperGun) sniperGun.visible = false;
+        } else {
+            camera.fov = 75;
+            document.getElementById("scopeOverlay").style.display = "none";
+            document.getElementById("crosshair").style.display = "block";
+            if(sniperGun) sniperGun.visible = true;
+        }
+        camera.updateProjectionMatrix();
+    }
+
+    aimBtn.addEventListener("pointerdown", () => {
+        if(isDead || !gameStarted || currentWeapon !== "sniper") return;
+        toggleAim();
+    });
+
+    /* INICIO DE PARTIDA */
+    document.getElementById("joinBtn").addEventListener("click", () => {
+      if(myName !== "") {
+        localStorage.setItem("fps_myName", myName);
+        document.getElementById("loginScreen").style.display = "none";
+        gameStarted = true;
+        
+        document.getElementById("coinsDisplay").innerHTML = "Monedas: " + myCoins;
+        currentWeaponIndex = 0;
+        currentWeapon = unlockedWeapons[0]; 
+        updateWeaponDisplay();
+        
+        ammo = currentWeapon === "fusil" ? 60 : 10;
+        document.getElementById("ammo").innerHTML = ammo + " / " + (currentWeapon === "fusil" ? 60 : 10);
+        
+        set(ref(db,"fpsPlayers/"+myId), { 
+          x:player.x, y:player.y, z:player.z, rotY:player.rotY, hp:100, 
+          name: myName, color: myName === ADMIN_NAME ? 0x111111 : myColor, streak: myStreak, lastSeen: Date.now(), crouch: false, isDead: false, weapon: currentWeapon
+        });
+      }
+    });
+
+    /* JOYSTICK Y CONTROLES */
+    let joyID = null;
+    let moveX = 0;
+    let moveZ = 0;
+    const joyBase = document.getElementById("joyBase");
+    const joyStick = document.getElementById("joyStick");
+
+    joyBase.addEventListener("pointerdown", e=>{
+    if(isDead || !gameStarted) return;
+    joyID = e.pointerId;
+    updateJoy(e);
+    });
+    window.addEventListener("pointermove", e=>{
+    if(e.pointerId !== joyID) return;
+    updateJoy(e);
+    });
+    window.addEventListener("pointerup", e=>{
+    if(e.pointerId !== joyID) return;
+    joyID = null;
+    moveX = 0; moveZ = 0;
+    joyStick.style.left = "40px"; joyStick.style.top = "40px";
+    });
+
+    function updateJoy(e){
+    const rect = joyBase.getBoundingClientRect();
+    let x = e.clientX - rect.left - 70;
+    let y = e.clientY - rect.top - 70;
+    const max = 50;
+    const dist = Math.hypot(x,y);
+    if(dist > max){ x = x/dist * max; y = y/dist * max; }
+    joyStick.style.left = (x + 70 - 30)+"px";
+    joyStick.style.top = (y + 70 - 30)+"px";
+    moveX = x/max; moveZ = y/max;
+    }
+
+    let camPointers = {};
+    window.addEventListener("pointerdown", e=>{
+    if(e.target.id === "joyBase" || e.target.id === "joyStick" || !gameStarted) return;
+    camPointers[e.pointerId] = { x:e.clientX, y:e.clientY };
+    });
+    window.addEventListener("pointermove", e=>{
+    if(!camPointers[e.pointerId] || !gameStarted) return;
+    const last = camPointers[e.pointerId];
+    const dx = e.clientX - last.x;
+    const dy = e.clientY - last.y;
+    player.rotY -= dx * 0.003;
+    player.rotX -= (isAiming ? dy * 0.001 : dy * 0.003); 
+    player.rotX = Math.max(-1.2, Math.min(1.2,player.rotX));
+    last.x = e.clientX; last.y = e.clientY;
+    });
+    window.addEventListener("pointerup", e=>{
+    delete camPointers[e.pointerId];
+    });
+
+    const crouchBtn = document.getElementById("crouchBtn");
+    crouchBtn.addEventListener("pointerdown", () => {
+      if (isDead || !gameStarted) return;
+      isCrouching = !isCrouching;
+      if (isCrouching) {
+        crouchBtn.style.background = "rgba(255,255,255,0.4)";
+      } else {
+        crouchBtn.style.background = "rgba(255,255,255,0.12)";
+        player.y = 1.7;
+      }
+    });
+
+    document.getElementById("jumpBtn").addEventListener("pointerdown", ()=>{
+    if(isDead || !gameStarted) return;
+    if(player.onGround && !isCrouching){
+      player.velY = 0.22;
+      player.onGround = false;
+    }
+    });
+
+    /* LÓGICA DE DISPARO Y RECARGA */
+    let ammo = 10;
+    let reloading = false;
+    let reloadStartTime = 0;
+    let reloadDuration = 0;
+    let lastShotTime = 0;
+
+    function shoot(){
+      if(reloading || isDead || !gameStarted) return;
+      
+      const now = Date.now();
+      // Cooldowns
+      if(currentWeapon === "sniper" && now - lastShotTime < 3000) return; 
+      if(currentWeapon === "revolver" && now - lastShotTime < 1200) return; 
+      
+      if(ammo <= 0){ reload(); return; }
+
+      ammo--;
+      const maxAmmo = currentWeapon === "fusil" ? 60 : 10;
+      document.getElementById("ammo").innerHTML = ammo + " / " + maxAmmo;
+
+      // Movimiento de Cámara y Arma (Retroceso Invertido HACIA ARRIBA)
+      // Ajusté gunRecoilRot (negativo) para que el cañón apunte hacia arriba
+      // Ajusté player.rotX (positivo) para que la pantalla te suba la mirada
+      if(currentWeapon === "sniper"){
+        gunRecoilOffset.set(0, 0.2, 1.2); // El arma sube y va hacia atrás
+        gunRecoilRot.set(-0.6, 0.1, 0); // Cañón levantándose fuertemente
+        setTimeout(()=> { gunRecoilRot.set(0.2, -0.1, 0); }, 60);
+        
+        player.rotX += 0.05; // Patada fuerte de cámara Hacia ARRIBA
+        screenShakeTime = 15; 
+        screenShakeIntensity = 0.15;
+      } else if(currentWeapon === "revolver") {
+        gunRecoilOffset.set(0, 0.1, 0.5); 
+        gunRecoilRot.set(-0.4, 0, 0); // Cañón levantándose un poco
+        player.rotX += 0.03; // Patada media de cámara Hacia ARRIBA
+      } else { // FUSIL
+        gunRecoilOffset.set(0, 0.05, 0.2); 
+        gunRecoilRot.set(-0.15, 0, 0); // Cañón vibrando hacia arriba
+        player.rotX += 0.01; // Patada ligera de cámara Hacia ARRIBA
+      }
+      
+      // Limitar la cámara
+      player.rotX = Math.max(-1.2, Math.min(1.2, player.rotX));
+
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      const bulletId = Math.random().toString(36).slice(2);
+      let speedMult = 1.5;
+      if(currentWeapon === "sniper") speedMult = 4.0;
+      const velocity = dir.clone().multiplyScalar(speedMult);
+
+      set(ref(db,"fpsBullets/"+bulletId), {
+          x: camera.position.x, y: camera.position.y - 0.2, z: camera.position.z,
+          vx: velocity.x, vy: velocity.y, vz: velocity.z, owner: myId, type: currentWeapon
+      });
+
+      lastShotTime = now;
+
+      if(ammo <= 0) reload();
+    }
+
+    function reload(){
+      if(reloading) return;
+      reloading = true;
+      reloadStartTime = Date.now();
+      reloadDuration = currentWeapon === "sniper" ? 4000 : 2500;
+      let maxAmmo = currentWeapon === "fusil" ? 60 : 10;
+      
+      setTimeout(()=>{
+        ammo = maxAmmo;
+        document.getElementById("ammo").innerHTML = ammo + " / " + maxAmmo;
+        reloading = false;
+      }, reloadDuration);
+    }
+
+    const shootBtn = document.getElementById("shootBtn");
+    let shootLoop;
+
+    function startShooting() {
+      if(isDead || !gameStarted) return;
+      if(currentWeapon === "sniper" || currentWeapon === "revolver"){
+        shoot(); // Disparo semi-automático
+      } else {
+        shoot(); // Dispara el primero al instante
+        clearInterval(shootLoop);
+        // Bucle automático súper rápido para el fusil
+        shootLoop = setInterval(shoot, 100); 
+      }
+      shootBtn.style.background = "rgba(255,255,255,0.4)";
+    }
+
+    function stopShooting() {
+      clearInterval(shootLoop);
+      shootBtn.style.background = "rgba(255,255,255,0.12)";
+    }
+
+    shootBtn.addEventListener("pointerdown", startShooting);
+    shootBtn.addEventListener("pointerup", stopShooting);
+    shootBtn.addEventListener("pointerleave", stopShooting);
+    shootBtn.addEventListener("pointercancel", stopShooting);
+
+    /* GESTIÓN DE SALUD Y MUERTE */
+    onValue(ref(db, "fpsPlayers/" + myId + "/hp"), (snapshot) => {
+      if (snapshot.exists() && gameStarted) {
+        player.hp = snapshot.val();
+        
+        if (player.hp <= 0 && !isDead) {
+          isDead = true;
+          if(revolverGun) revolverGun.visible = false;
+          if(fusilGun) fusilGun.visible = false;
+          if(sniperGun) sniperGun.visible = false;
+          if(isAiming) toggleAim(); 
+
+          myStreak = 0;
+          localStorage.setItem("fps_myStreak", myStreak);
+          
+          update(ref(db, "fpsPlayers/" + myId), { hp: 0, isDead: true, streak: 0 });
+          
+          let cuentaRegresiva = 5;
+          document.getElementById("hp").innerHTML = "¡MUERTO! Respawn en " + cuentaRegresiva + "s";
+          document.getElementById("hp").style.color = "red";
+          
+          const intervaloMuerto = setInterval(() => {
+            cuentaRegresiva--;
+            if(cuentaRegresiva > 0){
+              document.getElementById("hp").innerHTML = "¡MUERTO! Respawn en " + cuentaRegresiva + "s";
+            }
+          }, 1000);
+
+          setTimeout(() => {
+            clearInterval(intervaloMuerto);
+            isDead = false;
+            updateWeaponDisplay();
+            
+            player.hp = 100;
+            player.x = (Math.random() - 0.5) * 40;
+            player.z = (Math.random() - 0.5) * 40;
+            player.y = 1.7;
+            player.velY = 0;
+            isCrouching = false;
+            crouchBtn.style.background = "rgba(255,255,255,0.12)";
+            
+            document.getElementById("hp").style.color = "white";
+            
+            update(ref(db, "fpsPlayers/" + myId), {
+              x: player.x, y: player.y, z: player.z, rotY: player.rotY, hp: 100,
+              isDead: false, crouch: false, weapon: currentWeapon
+            });
+          }, 5000);
+        }
+      }
+    });
+
+    function savePlayer(){
+    if(isDead || !gameStarted) return;
+    update(ref(db,"fpsPlayers/"+myId), {
+      x:player.x, y:player.y, z:player.z, rotY:player.rotY, crouch: isCrouching, lastSeen: Date.now(), weapon: currentWeapon
+    });
+    }
+
+    function rewardKill(victimName) {
+        myStreak++;
+        myCoins += 500; 
+        localStorage.setItem("fps_myStreak", myStreak);
+        localStorage.setItem("fps_myCoins", myCoins);
+        document.getElementById("coinsDisplay").innerHTML = "Monedas: " + myCoins;
+        update(ref(db, "fpsPlayers/" + myId), { streak: myStreak });
+        showKillMessage(myName, victimName);
+    }
+
+    /* LOOP PRINCIPAL (ANIMATE) */
+    function animate(){
+    requestAnimationFrame(animate);
+
+    const baseSpeed = isCrouching ? 0.06 : 0.13;
+    const speed = baseSpeed * speedMultiplier;
+
+    const sin = Math.sin(player.rotY);
+    const cos = Math.cos(player.rotY);
+    let isMoving = false;
+
+    if(!isDead && gameStarted){
+      player.x += (moveX*cos + moveZ*sin) * speed;
+      player.z += (moveZ*cos - moveX*sin) * speed;
+      player.velY -= 0.012;
+      player.y += player.velY;
+
+      const targetHeight = isCrouching ? 1.0 : 1.7;
+      if(player.y <= targetHeight){
+        player.y = targetHeight;
+        player.velY = 0;
+        player.onGround = true;
+      }
+      
+      document.getElementById("hp").innerHTML = "HP: "+player.hp;
+      
+      if((moveX !== 0 || moveZ !== 0) && player.onGround){
+          isMoving = true;
+          bobTime += 0.15 * speedMultiplier; 
+      }
+    }
+
+    const bobY = isMoving ? Math.sin(bobTime) * 0.05 : 0;
+    
+    // Temblores de pantalla (Screen Shake)
+    let shakeX = 0;
+    let shakeY = 0;
+    let shakeZ = 0;
+    if(screenShakeTime > 0) {
+        shakeX = (Math.random() - 0.5) * screenShakeIntensity;
+        shakeY = (Math.random() - 0.5) * screenShakeIntensity;
+        shakeZ = (Math.random() - 0.5) * screenShakeIntensity;
+        screenShakeTime--;
+    }
+
+    camera.position.set(player.x + shakeX, player.y + bobY + shakeY, player.z + shakeZ);
+    camera.rotation.order = "YXZ";
+    camera.rotation.y = player.rotY;
+    camera.rotation.x = player.rotX;
+
+    let activeGun = null;
+    if(currentWeapon === "sniper" && sniperGun && !isAiming) activeGun = sniperGun;
+    else if(currentWeapon === "revolver" && revolverGun) activeGun = revolverGun;
+    else if(currentWeapon === "fusil" && fusilGun) activeGun = fusilGun;
+
+    if(activeGun && !isDead){
+        gunRecoilOffset.lerp(new THREE.Vector3(0, 0, 0), 0.1);
+        gunRecoilRot.lerp(new THREE.Vector3(0, 0, 0), 0.12);
+
+        const gunBobY = isMoving ? Math.sin(bobTime * 2) * 0.02 : 0;
+        const gunBobX = isMoving ? Math.cos(bobTime) * 0.02 : 0;
+        const jumpOffset = player.onGround ? 0 : player.velY * 0.3;
+
+        let reloadDipX = 0;
+        let reloadDipY = 0;
+        let reloadRotX = 0;
+
+        // ANIMACIÓN DE RECARGA MEJORADA
+        if(reloading) {
+             let t = (Date.now() - reloadStartTime) / reloadDuration;
+             if (t > 1) t = 1;
+             
+             let animationCurve = Math.sin(t * Math.PI); 
+             reloadDipY = animationCurve * 1.5; 
+             reloadRotX = animationCurve * 1.0; 
+        }
+
+        activeGun.position.set(
+            gunRestPos.x + gunBobX + gunRecoilOffset.x,
+            gunRestPos.y + gunBobY + gunRecoilOffset.y - jumpOffset - reloadDipY,
+            gunRestPos.z + gunRecoilOffset.z
+        );
+        
+        let baseRotY = (currentWeapon === "revolver") ? -Math.PI / 2 : Math.PI;
+
+        activeGun.rotation.set(
+            gunRestRot.x + gunRecoilRot.x - reloadRotX, 
+            baseRotY + gunRecoilRot.y, 
+            gunRestRot.z + gunRecoilRot.z
+        );
+    }
+
+    /* FÍSICA Y COLISIONES DE BALAS */
+    for(const id in activeBullets){
+      const b = activeBullets[id];
+      if(!b || !b.mesh || typeof b.mesh.position.x === 'undefined') continue; 
+      
+      const mesh = b.mesh;
+
+      mesh.position.x += b.vx;
+      mesh.position.y += b.vy;
+      mesh.position.z += b.vz;
+
+      if(b.owner === myId){
+        let hit = false;
+        let hitPos = null;
+
+        if(mesh.position.y <= 0.1) {
+            hit = true; hitPos = mesh.position.clone();
+        }
+
+        if(!hit){
+          for(const playerId in players){
+            const p = players[playerId];
+            if(!p || !p.mesh || !p.mesh.position || p.isDead) continue; 
+            
+            const dist = mesh.position.distanceTo(p.mesh.position);
+            
+            if(dist < 1.2){
+              hit = true; hitPos = mesh.position.clone();
+              addAbility(1.25);
+              for(let j=0; j<12; j++){ createBloodParticle(mesh.position.x, mesh.position.y + 0.6, mesh.position.z); }
+              
+              // DAÑO
+              const damage = b.type === "sniper" ? 999 : (b.type === "revolver" ? 20 : 8);
+              const hp = (p.hp || 100) - damage;
+              update(ref(db,"fpsPlayers/"+playerId), { hp:hp });
+              
+              if(hp <= 0){
+                rewardKill(p.name);
+                for(let j=0; j<35; j++){ createBloodParticle(mesh.position.x, mesh.position.y + 0.8, mesh.position.z); }
+                createBloodPuddle(p.mesh.position.x, p.mesh.position.z);
+              }
+              break; 
+            }
+          }
+        }
+
+        const startVec = new THREE.Vector3(b.startX, b.startY, b.startZ);
+        if(!hit && mesh.position.distanceTo(startVec) > 180){
+          hit = true; hitPos = mesh.position.clone();
+        }
+
+        if(hit){
+          remove(ref(db,"fpsBullets/"+id));
+          scene.remove(mesh);
+          delete activeBullets[id];
+        }
+      }
+    }
+
+    /* ACTUALIZAR SANGRE */
+    for(let i = bloodParticles.length - 1; i >= 0; i--){
+      const p = bloodParticles[i];
+      if (p && p.position && p.velocity) {
+        p.position.add(p.velocity);
+        p.velocity.y -= 0.018;
+        p.life--;
+        p.scale.setScalar(p.life / 100);
+        if(p.life <= 0){ scene.remove(p); bloodParticles.splice(i,1); }
+      } else {
+        bloodParticles.splice(i,1);
+      }
+    }
+
+    for(let i = bloodPuddles.length - 1; i >= 0; i--){
+      const p = bloodPuddles[i];
+      if(p && p.mesh && p.mesh.material) {
+        p.life--;
+        p.mesh.material.opacity = Math.max(0.1, p.life / 300);
+        if(p.life <= 0){ scene.remove(p.mesh); bloodPuddles.splice(i,1); }
+      } else {
+        bloodPuddles.splice(i,1);
+      }
+    }
+
+    if(gameStarted) savePlayer();
+    renderer.render(scene,camera);
+    }
+
+    animate();
+
+    window.addEventListener("resize", ()=>{
+    camera.aspect = innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    });
+
+});
+</script>
+</body>
+</html>
